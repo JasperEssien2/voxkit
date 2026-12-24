@@ -2,6 +2,7 @@ package openrouter
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -134,6 +135,9 @@ func (p *Model) Stream(ctx context.Context, request llm.PromptRequest, emitLLMSt
 		if len(chunk.Choices) == 0 {
 			continue
 		}
+		if truncated(chunk.Choices[0].FinishReason) {
+			return emitStreamError(emitLLMStreamEvent, llm.ErrTruncated)
+		}
 		contentDelta, ok := chunk.Choices[0].Delta.Content.Get()
 		if !ok || contentDelta == nil || *contentDelta == "" {
 			continue
@@ -197,6 +201,9 @@ func (p *Model) complete(ctx context.Context, request llm.PromptRequest, respons
 	if len(response.ChatResult.Choices) == 0 {
 		return "", fmt.Errorf("openrouter response had no choices")
 	}
+	if truncated(response.ChatResult.Choices[0].FinishReason) {
+		return "", llm.ErrTruncated
+	}
 	content, err := assistantContent(response.ChatResult.Choices[0].Message)
 	if err != nil {
 		return "", err
@@ -258,8 +265,40 @@ func openRouterMessages(request llm.PromptRequest) []components.ChatMessages {
 	}
 	// The prompt is end-user content (often a speech transcript), so it must not
 	// be granted system-level authority.
-	messages = append(messages, userMessage(request.Prompt))
+	messages = append(messages, promptMessage(request.Prompt, request.Attachments))
 	return messages
+}
+
+func truncated(reason *components.ChatFinishReasonEnum) bool {
+	return reason != nil && *reason == components.ChatFinishReasonEnumLength
+}
+
+// promptMessage is the user message, with any attachments after the text.
+func promptMessage(prompt string, attachments []llm.Attachment) components.ChatMessages {
+	if len(attachments) == 0 {
+		return userMessage(prompt)
+	}
+	items := []components.ChatContentItems{components.CreateChatContentItemsText(components.ChatContentText{
+		Text: prompt, Type: components.ChatContentTextTypeText,
+	})}
+	for _, attachment := range attachments {
+		url := "data:" + attachment.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(attachment.Data)
+		if strings.HasPrefix(attachment.MIMEType, "image/") {
+			items = append(items, components.CreateChatContentItemsImageURL(components.ChatContentImage{
+				ImageURL: components.ChatContentImageImageURL{URL: url},
+				Type:     components.ChatContentImageTypeImageURL,
+			}))
+			continue
+		}
+		name := attachment.Name
+		items = append(items, components.CreateChatContentItemsFile(components.ChatContentFile{
+			File: components.File{Filename: &name, FileData: &url},
+			Type: components.ChatContentFileTypeFile,
+		}))
+	}
+	return components.CreateChatMessagesUser(components.ChatUserMessage{
+		Content: components.CreateChatUserMessageContentArrayOfChatContentItems(items),
+	})
 }
 
 func structuredResponseFormat(schema *jsonschema.Schema) (components.ResponseFormat, error) {

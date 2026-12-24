@@ -30,12 +30,35 @@ type Synthesizer struct {
 	SampleRate int
 	// Err, when set, is returned for every request instead of audio.
 	Err error
+	// Voices is the catalog ListVoices filters.
+	Voices []tts.Voice
 
 	mu       sync.Mutex
 	requests []string
 }
 
-var _ tts.Provider = (*Synthesizer)(nil)
+var (
+	_ tts.Provider    = (*Synthesizer)(nil)
+	_ tts.VoiceLister = (*Synthesizer)(nil)
+)
+
+// ListVoices returns the Voices matching filter, or Err when set. It ignores
+// the provider-specific filter fields.
+func (s *Synthesizer) ListVoices(ctx context.Context, filter tts.VoiceFilter) ([]tts.Voice, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if s.Err != nil {
+		return nil, s.Err
+	}
+	var voices []tts.Voice
+	for _, voice := range s.Voices {
+		if filter.Matches(voice) {
+			voices = append(voices, voice)
+		}
+	}
+	return voices, nil
+}
 
 // Requests returns the text of every request received, in order.
 func (s *Synthesizer) Requests() []string {

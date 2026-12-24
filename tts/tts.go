@@ -7,6 +7,8 @@
 //     into incremental Audio chunks, keeping one provider connection open
 //     and supporting mid-utterance cancellation (barge-in) via Request.Clear.
 //
+// Providers that publish a voice catalog also implement VoiceLister.
+//
 // Implementations live in sub-packages: tts/deepgram and tts/elevenlabs.
 // The tts/ttstest package provides a scriptable fake for tests.
 package tts
