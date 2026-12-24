@@ -53,7 +53,7 @@ builds that use the `silero` tag.
 | `audio` | `Frame`, PCM16 helpers (duration, RMS, concat), and `Framer`, which cuts a byte stream into fixed-size frames |
 | `stt` | The `Recognizer` (one-shot) and `Transcriber` (streaming) interfaces, `Speech` input, and transcript events |
 | `stt/deepgram`, `stt/elevenlabs` | Providers implementing both shapes |
-| `tts` | The `Synthesizer` and `StreamSynthesizer` interfaces, plus retryable and empty-audio error helpers |
+| `tts` | The `Synthesizer`, `StreamSynthesizer` and `VoiceLister` interfaces, plus retryable and empty-audio error helpers |
 | `tts/deepgram`, `tts/elevenlabs` | Streaming synthesizers |
 | `vad` | The `Detector` interface, the `TurnDetector` state machine, and `Segmenter`, which joins the two |
 | `vad/energy` | A dependency-free RMS detector, good for prototypes and tests |
@@ -190,6 +190,25 @@ synthesizer, err := elevenlabs.NewSynthesizer(elevenlabs.Config{
 	VoiceID: os.Getenv("ELEVENLABS_VOICE_ID"),
 }, nil)
 ```
+
+### Listing voices
+
+Both providers implement `tts.VoiceLister`. `Voice.ID` is the value to
+configure: `Config.Model` for Deepgram, `Config.VoiceID` for ElevenLabs.
+
+```go
+lister, err := elevenlabs.NewVoiceLister(elevenlabs.Config{APIKey: os.Getenv("ELEVENLABS_API_KEY")})
+// or deepgram.NewVoiceLister(deepgram.Config{APIKey: os.Getenv("DEEPGRAM_API_KEY")})
+
+voices, err := lister.ListVoices(ctx, tts.VoiceFilter{Language: "en", Gender: "female"})
+for _, voice := range voices {
+	fmt.Println(voice.ID, voice.Name, voice.Accent, voice.PreviewURL)
+}
+```
+
+A synthesizer you already have can list voices too. `Language`, `Gender`,
+`Accent` and `Search` work with both providers. `Category` is ElevenLabs only
+and `IncludeOutdated` is Deepgram only; the other provider ignores them.
 
 Errors marked with `tts.MarkRetryable` (such as dropped connections) can be
 detected with `tts.IsRetryable`, so callers can retry the request.

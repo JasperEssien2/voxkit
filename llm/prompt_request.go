@@ -9,4 +9,6 @@ type PromptRequest struct {
 	Prompt       string
 	History      []Message
 	Resource     string
+	// Attachments are sent with the prompt, as part of the user message.
+	Attachments []Attachment
 }
