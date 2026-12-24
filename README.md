@@ -1,8 +1,8 @@
 # voxkit
 
 Building blocks for voice AI in Go: speech-to-text, text-to-speech, voice
-activity detection, streaming LLM replies, and WebSocket endpoints that
-expose them to your own clients.
+activity detection, streaming LLM replies, decision models, and WebSocket
+endpoints that expose the audio pieces to your own clients.
 
 Use one piece or all of them. Each capability is a small interface with
 swappable providers, so you can prototype a product idea against a fake,
@@ -22,6 +22,7 @@ module github.com/JasperEssien2/voxkit   (Go 1.25+)
 - [Text-to-speech](#text-to-speech)
 - [Voice activity detection](#voice-activity-detection)
 - [LLM replies](#llm-replies)
+- [Decisions](#decisions)
 - [WebSocket server](#websocket-server)
 - [Testing with fakes](#testing-with-fakes)
 - [Silero VAD](#silero-vad)
@@ -61,11 +62,13 @@ builds that use the `silero` tag.
 | `llm` | The provider-neutral `Model` interface (prompt, structured output, streaming) |
 | `llm/openrouter` | An OpenRouter implementation of `llm.Model` |
 | `llm/respond` | Turns a streaming LLM reply into speakable phrases |
+| `decision` | The provider-neutral `Model` interface for decision models: typed questions in, probabilities out |
+| `decision/openrouter` | An implementation of `decision.Model` for Jev and other models on OpenRouter's Decisions API |
 | `phrase` | The sentence and clause buffer that `respond` uses, available on its own |
 | `wsserver` | `http.Handler`s that serve STT, TTS and VAD over WebSockets |
 | `elevenlabs/sttclient`, `elevenlabs/ttsclient` | Low-level ElevenLabs realtime WebSocket clients |
 | `logging` | A minimal `Logger` interface, with `Default`, `New`, `FromSlog` and `Nop` |
-| `stt/stttest`, `tts/ttstest`, `llm/llmtest` | In-memory fakes that follow the real providers' protocols |
+| `stt/stttest`, `tts/ttstest`, `llm/llmtest`, `decision/decisiontest` | In-memory fakes that follow the real providers' protocols |
 
 Every provider constructor takes an optional `logging.Logger`.
 
@@ -299,6 +302,49 @@ result, err := generator.Stream(ctx, llm.PromptRequest{
 `respond.WithPhrasePolicy(minClauseRunes, maxPhraseRunes)` tunes how phrases
 are split. The defaults are 24 and 80 runes.
 
+## Decisions
+
+A decision model, such as
+[Jev](https://openrouter.ai/blog/insights/what-is-jev/), does not write text.
+You give it some state and typed questions, and it answers each with
+probabilities. It suits the judgements a voice agent makes on every turn:
+
+```go
+model, err := openrouter.NewModel(openrouter.Config{ // decision/openrouter
+	APIKey: os.Getenv("OPENROUTER_API_KEY"),
+	Model:  "typesafe/jev-1.14",
+}, nil)
+
+response, err := model.Decide(ctx, decision.Request{
+	State: transcript,
+	Questions: map[string]decision.Question{
+		"addressed": decision.Noul{Instructions: "The speaker is talking to the assistant."},
+		"intent": decision.Choice{Options: map[string]string{
+			"billing": "Charges, refunds or payments.",
+			"other":   "Anything else.",
+		}},
+	},
+})
+
+addressed, err := response.Noul("addressed")
+if err == nil && addressed.Probability < 0.5 {
+	return nil // stay quiet
+}
+intent, err := response.Choice("intent")
+```
+
+| Question | Asks | Answer |
+| --- | --- | --- |
+| `Noul` | Is this true? | Probability of yes |
+| `Choice` | Which option? | Winning option, probability of each, confidence |
+| `Score` | Where on this scale? | Weighted score, probability of each level, confidence |
+| `Box` | Where in this image? | Bounding box as fractions of the image (Jev 1.14+) |
+
+Set `Request.Images` to ask about PNG or JPEG images. `decision.IsRetryable`
+reports rate limits, server errors and dropped connections, and
+`*openrouter.APIError` carries the status code. A question the provider
+declines to answer makes its accessor return `decision.ErrRefused`.
+
 ## WebSocket server
 
 `wsserver` turns the capabilities into WebSocket endpoints for browsers,
@@ -368,6 +414,7 @@ voxkit can be unit tested without network calls:
 transcriber := stttest.Fixed("hello world")           // every turn transcribes to "hello world"
 synthesizer := &ttstest.Synthesizer{ChunkBytes: 3200} // emits silence in 100ms chunks
 model := llmtest.NewStreaming("Hi ", "there. ", "How can I help?")
+decider := decisiontest.Fixed(map[string]decision.Answer{"addressed": decision.NoulAnswer{Probability: 0.9}})
 
 // Afterwards, inspect what they received:
 transcriber.Turns()    // turn IDs and the audio of each turn
@@ -408,6 +455,7 @@ A Silero detector is stateful, so create one per audio stream. The
 | [`transcribe-file`](examples/transcribe-file/main.go) | VAD and STT: split a PCM file into turns and transcribe each one |
 | [`synthesize-file`](examples/synthesize-file/main.go) | TTS only: stream text, one sentence per request, into a PCM file |
 | [`respond-to-speech`](examples/respond-to-speech/main.go) | LLM and TTS: speak an OpenRouter reply phrase by phrase |
+| [`route-transcript`](examples/route-transcript/main.go) | Decisions: ask Jev what to do with something the user said |
 | [`voice-server`](examples/voice-server/main.go) | WebSocket `/stt`, `/tts` and `/vad` endpoints, with `-fake` for keyless testing |
 
 ```sh
