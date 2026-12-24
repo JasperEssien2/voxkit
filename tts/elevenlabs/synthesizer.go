@@ -14,6 +14,20 @@ import (
 	"github.com/JasperEssien2/voxkit/tts"
 )
 
+const (
+	transportDialogue = "text-to-dialogue"
+	transportSpeech   = "text-to-speech"
+
+	websocketClosedMessage = "elevenlabs synthesis websocket closed"
+	activeRequestSuffix    = " while synthesizing the active request"
+
+	// statusServerErrorEnd is one past the last 5xx status.
+	statusServerErrorEnd   = 600
+	errorRateLimited       = "rate_limited"
+	errorSystemBusy        = "system_busy"
+	errorTooManyConcurrent = "too_many_concurrent_requests"
+)
+
 var _ tts.Provider = (*Synthesizer)(nil)
 
 const (
@@ -153,9 +167,9 @@ func dialogueSettingsFromVoiceSettings(settings *elevenlabstts.VoiceSettings) *e
 
 func (s *Synthesizer) httpFlowName() string {
 	if isDialogueModel(s.config.Model) {
-		return "text-to-dialogue"
+		return transportDialogue
 	}
-	return "text-to-speech"
+	return transportSpeech
 }
 
 func (s *Synthesizer) SynthesizeStream(ctx context.Context, requestsCh <-chan tts.Request, emitSynthesizedAudio func(tts.Audio) error) error {
@@ -460,9 +474,9 @@ func connectionClosedError(connection synthesisWebSocket, activeRequest bool) er
 }
 
 func closedWebSocketError(activeRequest bool) error {
-	message := "elevenlabs synthesis websocket closed"
+	message := websocketClosedMessage
 	if activeRequest {
-		message += " while synthesizing the active request"
+		message += activeRequestSuffix
 	}
 	return tts.MarkRetryable(fmt.Errorf("%s", message))
 }
@@ -487,8 +501,8 @@ func classifyWebSocketError(err error) error {
 	var protocolErr *elevenlabstts.WebSocketError
 	if errors.As(err, &protocolErr) {
 		identifier := strings.ToLower(strings.TrimSpace(protocolErr.Identifier))
-		if protocolErr.Code == http.StatusTooManyRequests || (protocolErr.Code >= 500 && protocolErr.Code < 600) ||
-			identifier == "rate_limited" || identifier == "system_busy" || identifier == "too_many_concurrent_requests" {
+		if protocolErr.Code == http.StatusTooManyRequests || (protocolErr.Code >= http.StatusInternalServerError && protocolErr.Code < statusServerErrorEnd) ||
+			identifier == errorRateLimited || identifier == errorSystemBusy || identifier == errorTooManyConcurrent {
 			return tts.MarkRetryable(err)
 		}
 		return err

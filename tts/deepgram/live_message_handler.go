@@ -2,6 +2,11 @@ package deepgram
 
 import msginterfaces "github.com/deepgram/deepgram-go-sdk/v3/pkg/api/speak/v1/websocket/interfaces"
 
+const (
+	binaryBufferSize = 32
+	closeBufferSize  = 2
+)
+
 type liveMessageHandler struct {
 	binaryCh chan *[]byte
 	flushCh  chan *msginterfaces.FlushedResponse
@@ -12,12 +17,12 @@ type liveMessageHandler struct {
 
 func newLiveMessageHandler() *liveMessageHandler {
 	return &liveMessageHandler{
-		binaryCh: make(chan *[]byte, 32),
+		binaryCh: make(chan *[]byte, binaryBufferSize),
 		flushCh:  make(chan *msginterfaces.FlushedResponse, 1),
 		clearCh:  make(chan *msginterfaces.ClearedResponse, 1),
 		// The SDK can route one close from its reader and another from Stop.
 		// Buffer both so the reader cannot leak after our consumer has returned.
-		closeCh: make(chan *msginterfaces.CloseResponse, 2),
+		closeCh: make(chan *msginterfaces.CloseResponse, closeBufferSize),
 		errorCh: make(chan *msginterfaces.ErrorResponse, 1),
 	}
 }

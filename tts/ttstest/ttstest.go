@@ -10,7 +10,13 @@ import (
 	"time"
 
 	"github.com/JasperEssien2/voxkit/audio"
+	"github.com/JasperEssien2/voxkit/internal/rates"
 	"github.com/JasperEssien2/voxkit/tts"
+)
+
+const (
+	// audioPerRune is how much silence the fake emits for each character.
+	audioPerRune = 10 * time.Millisecond
 )
 
 // Synthesizer is a fake tts.Provider following the real providers' protocol:
@@ -71,14 +77,14 @@ func (s *Synthesizer) sampleRate() int {
 	if s.SampleRate > 0 {
 		return s.SampleRate
 	}
-	return 16000
+	return rates.Hz16000
 }
 
 func (s *Synthesizer) audioFor(text string) []byte {
 	if s.AudioFor != nil {
 		return s.AudioFor(text)
 	}
-	return make([]byte, len([]rune(text))*audio.PCM16Bytes(10*time.Millisecond, s.sampleRate(), 1))
+	return make([]byte, len([]rune(text))*audio.PCM16Bytes(audioPerRune, s.sampleRate(), 1))
 }
 
 func (s *Synthesizer) Synthesize(ctx context.Context, text string) ([]byte, error) {

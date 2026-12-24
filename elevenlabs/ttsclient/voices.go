@@ -14,6 +14,10 @@ import (
 const (
 	voicesPath     = "/v2/voices"
 	voicesPageSize = 100
+
+	queryPageSize      = "page_size"
+	queryCategory      = "category"
+	queryNextPageToken = "next_page_token"
 )
 
 // Voice is one voice available to the account.
@@ -46,9 +50,9 @@ func (c *Client) ListVoices(ctx context.Context, request ListVoicesRequest) ([]V
 	if ctx == nil {
 		return nil, fmt.Errorf("elevenlabs list voices context is required")
 	}
-	query := url.Values{"page_size": {strconv.Itoa(voicesPageSize)}}
+	query := url.Values{queryPageSize: {strconv.Itoa(voicesPageSize)}}
 	if category := strings.TrimSpace(request.Category); category != "" {
-		query.Set("category", category)
+		query.Set(queryCategory, category)
 	}
 
 	var voices []Voice
@@ -65,10 +69,10 @@ func (c *Client) ListVoices(ctx context.Context, request ListVoicesRequest) ([]V
 		if !page.HasMore {
 			return voices, nil
 		}
-		if page.NextPageToken == "" || page.NextPageToken == query.Get("next_page_token") {
+		if page.NextPageToken == "" || page.NextPageToken == query.Get(queryNextPageToken) {
 			return nil, fmt.Errorf("elevenlabs list voices returned no new page token")
 		}
-		query.Set("next_page_token", page.NextPageToken)
+		query.Set(queryNextPageToken, page.NextPageToken)
 	}
 }
 

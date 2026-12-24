@@ -6,7 +6,15 @@ import (
 	"math"
 )
 
-const wavHeaderBytes = 44
+const (
+	wavHeaderBytes    = 44
+	riffChunkID       = "RIFF"
+	waveFormatChunkID = "WAVEfmt "
+	dataChunkID       = "data"
+	fmtChunkBytes     = 16
+	wavFormatPCM      = 1
+	bitsPerByte       = 8
+)
 
 // PCM16ToWAV wraps raw little-endian PCM16 in a canonical 44-byte WAV (RIFF)
 // header. Headerless PCM carries no format information, so batch speech APIs
@@ -26,17 +34,17 @@ func PCM16ToWAV(pcm []byte, sampleRate, channels int) ([]byte, error) {
 	}
 	blockAlign := channels * PCM16BytesPerSample
 	wav := make([]byte, wavHeaderBytes, wavHeaderBytes+len(pcm))
-	copy(wav[0:], "RIFF")
+	copy(wav[0:], riffChunkID)
 	binary.LittleEndian.PutUint32(wav[4:], uint32(len(pcm)+wavHeaderBytes-8))
-	copy(wav[8:], "WAVEfmt ")
-	binary.LittleEndian.PutUint32(wav[16:], 16) // fmt chunk size
-	binary.LittleEndian.PutUint16(wav[20:], 1)  // PCM
+	copy(wav[8:], waveFormatChunkID)
+	binary.LittleEndian.PutUint32(wav[16:], fmtChunkBytes)
+	binary.LittleEndian.PutUint16(wav[20:], wavFormatPCM)
 	binary.LittleEndian.PutUint16(wav[22:], uint16(channels))
 	binary.LittleEndian.PutUint32(wav[24:], uint32(sampleRate))
 	binary.LittleEndian.PutUint32(wav[28:], uint32(sampleRate*blockAlign))
 	binary.LittleEndian.PutUint16(wav[32:], uint16(blockAlign))
-	binary.LittleEndian.PutUint16(wav[34:], 16) // bits per sample
-	copy(wav[36:], "data")
+	binary.LittleEndian.PutUint16(wav[34:], PCM16BytesPerSample*bitsPerByte)
+	copy(wav[36:], dataChunkID)
 	binary.LittleEndian.PutUint32(wav[40:], uint32(len(pcm)))
 	return append(wav, pcm...), nil
 }

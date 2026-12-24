@@ -3,6 +3,14 @@ package deepgram
 import (
 	"fmt"
 	"time"
+
+	"github.com/JasperEssien2/voxkit/internal/rates"
+)
+
+const (
+	defaultModel    = "nova-3"
+	defaultLanguage = "en"
+	defaultEncoding = "linear16"
 )
 
 const (
@@ -36,16 +44,16 @@ func (c Config) withDefaults() Config {
 		c.BaseURL = defaultBaseURL
 	}
 	if c.Model == "" {
-		c.Model = "nova-3"
+		c.Model = defaultModel
 	}
 	if c.Language == "" {
-		c.Language = "en"
+		c.Language = defaultLanguage
 	}
 	if c.Encoding == "" {
-		c.Encoding = "linear16"
+		c.Encoding = defaultEncoding
 	}
 	if c.SampleRate == 0 {
-		c.SampleRate = 16000
+		c.SampleRate = rates.Hz16000
 	}
 	if c.Channels == 0 {
 		c.Channels = 1

@@ -3,6 +3,14 @@ package silero
 import (
 	"fmt"
 	"time"
+
+	"github.com/JasperEssien2/voxkit/internal/rates"
+)
+
+const (
+	defaultSpeechThreshold = 0.5
+	defaultMinSilence      = 900 * time.Millisecond
+	defaultSpeechPad       = 150 * time.Millisecond
 )
 
 type Config struct {
@@ -22,11 +30,11 @@ type Config struct {
 func DefaultConfig(modelPath string) Config {
 	return Config{
 		ModelPath:              modelPath,
-		SampleRate:             16000,
-		WindowSizeSamples:      512,
-		SpeechThreshold:        0.5,
-		MinSilenceDuration:     900 * time.Millisecond,
-		SpeechPadDuration:      150 * time.Millisecond,
+		SampleRate:             rates.Hz16000,
+		WindowSizeSamples:      rates.SileroWindow16kHz,
+		SpeechThreshold:        defaultSpeechThreshold,
+		MinSilenceDuration:     defaultMinSilence,
+		SpeechPadDuration:      defaultSpeechPad,
 		RequireFrameSampleRate: false,
 	}
 }
@@ -55,7 +63,7 @@ func (c Config) Validate() error {
 	if c.ModelPath == "" {
 		return fmt.Errorf("silero model path is required")
 	}
-	if c.SampleRate != 8000 && c.SampleRate != 16000 {
+	if c.SampleRate != rates.Hz8000 && c.SampleRate != rates.Hz16000 {
 		return fmt.Errorf("silero sample rate must be 8000 or 16000, got %d", c.SampleRate)
 	}
 	expectedWindow := defaultWindowSize(c.SampleRate)
@@ -75,8 +83,8 @@ func (c Config) Validate() error {
 }
 
 func defaultWindowSize(sampleRate int) int {
-	if sampleRate == 8000 {
-		return 256
+	if sampleRate == rates.Hz8000 {
+		return rates.SileroWindow8kHz
 	}
-	return 512
+	return rates.SileroWindow16kHz
 }

@@ -5,6 +5,10 @@ import (
 	"time"
 )
 
+const (
+	defaultFrameDuration = 32 * time.Millisecond
+)
+
 // FramerConfig describes the fixed-size frames a Framer produces.
 type FramerConfig struct {
 	SampleRate int
@@ -50,7 +54,7 @@ func NewFramer(config FramerConfig) (*Framer, error) {
 	if samples == 0 {
 		duration := config.FrameDuration
 		if duration == 0 {
-			duration = 32 * time.Millisecond
+			duration = defaultFrameDuration
 		}
 		samples = int(duration * time.Duration(config.SampleRate) / time.Second)
 	}

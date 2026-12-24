@@ -9,6 +9,7 @@ import (
 
 	"github.com/JasperEssien2/voxkit/audio"
 	"github.com/JasperEssien2/voxkit/internal/ids"
+	"github.com/JasperEssien2/voxkit/internal/rates"
 	"github.com/JasperEssien2/voxkit/logging"
 	"github.com/JasperEssien2/voxkit/vad"
 )
@@ -78,7 +79,7 @@ type AudioFormat struct {
 
 func (f AudioFormat) withDefaults() AudioFormat {
 	if f.SampleRate == 0 {
-		f.SampleRate = 16000
+		f.SampleRate = rates.Hz16000
 	}
 	if f.Channels == 0 {
 		f.Channels = 1
@@ -128,10 +129,10 @@ func (o VADOptions) frameSamples(format AudioFormat) int {
 		return o.FrameSamples
 	}
 	switch format.SampleRate {
-	case 16000:
-		return 512
-	case 8000:
-		return 256
+	case rates.Hz16000:
+		return rates.SileroWindow16kHz
+	case rates.Hz8000:
+		return rates.SileroWindow8kHz
 	default:
 		return 0
 	}

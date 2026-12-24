@@ -10,6 +10,15 @@ import (
 	"github.com/JasperEssien2/voxkit/tts"
 )
 
+const (
+	labelGender      = "gender"
+	labelAccent      = "accent"
+	labelAge         = "age"
+	labelDescription = "description"
+	labelUseCase     = "use_case"
+	labelLanguage    = "language"
+)
+
 var (
 	_ tts.VoiceLister = (*Synthesizer)(nil)
 	_ tts.VoiceLister = (*VoiceLister)(nil)
@@ -72,13 +81,13 @@ func (l *VoiceLister) ListVoices(ctx context.Context, filter tts.VoiceFilter) ([
 func toVoice(item elevenlabstts.Voice) tts.Voice {
 	voice := tts.Voice{
 		ID: item.VoiceID, Name: item.Name, Category: item.Category, PreviewURL: item.PreviewURL,
-		Gender: strings.ToLower(item.Labels["gender"]), Accent: item.Labels["accent"], Age: item.Labels["age"],
+		Gender: strings.ToLower(item.Labels[labelGender]), Accent: item.Labels[labelAccent], Age: item.Labels[labelAge],
 		Description: item.Description,
 	}
 	if voice.Description == "" {
-		voice.Description = item.Labels["description"]
+		voice.Description = item.Labels[labelDescription]
 	}
-	if useCase := item.Labels["use_case"]; useCase != "" {
+	if useCase := item.Labels[labelUseCase]; useCase != "" {
 		voice.UseCases = []string{useCase}
 	}
 	addLanguage := func(code string) {
@@ -86,7 +95,7 @@ func toVoice(item elevenlabstts.Voice) tts.Voice {
 			voice.Languages = append(voice.Languages, code)
 		}
 	}
-	addLanguage(item.Labels["language"])
+	addLanguage(item.Labels[labelLanguage])
 	for _, verified := range item.VerifiedLanguages {
 		addLanguage(verified.Language)
 		addLanguage(verified.Locale)

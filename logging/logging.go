@@ -18,6 +18,14 @@ import (
 	"sync"
 )
 
+const (
+	levelDebug  = "debug"
+	levelError  = "error"
+	levelOff    = "off"
+	levelNone   = "none"
+	levelSilent = "silent"
+)
+
 // LevelEnv is the environment variable that selects the Default logger's level.
 const LevelEnv = "VOXKIT_LOG_LEVEL"
 
@@ -59,11 +67,11 @@ func Default() Logger {
 
 func levelFromEnv(value string) (slog.Level, bool) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "debug":
+	case levelDebug:
 		return slog.LevelDebug, true
-	case "error":
+	case levelError:
 		return slog.LevelError, true
-	case "off", "none", "silent":
+	case levelOff, levelNone, levelSilent:
 		return slog.LevelError, false
 	default:
 		return slog.LevelInfo, true

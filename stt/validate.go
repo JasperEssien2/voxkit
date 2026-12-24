@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/JasperEssien2/voxkit/audio"
 )
 
 // ValidateStreamArgs checks the arguments every TranscriptionStream
@@ -39,7 +41,7 @@ func ValidatePCMChunk(speech Speech, sampleRate, channels int, requireWholeSampl
 		if frame.Channels != 0 && frame.Channels != channels {
 			return fmt.Errorf("speech audio channel count %d does not match stream channel count %d", frame.Channels, channels)
 		}
-		if requireWholeSamples && len(frame.Data)%2 != 0 {
+		if requireWholeSamples && len(frame.Data)%audio.PCM16BytesPerSample != 0 {
 			return fmt.Errorf("speech audio PCM frame contains an incomplete 16-bit sample")
 		}
 		hasData = hasData || len(frame.Data) > 0
@@ -62,7 +64,7 @@ func ValidateRecognizeArgs(ctx context.Context, pcm []byte, channels int) error 
 	if channels <= 0 {
 		channels = 1
 	}
-	if len(pcm)%(channels*2) != 0 {
+	if len(pcm)%(channels*audio.PCM16BytesPerSample) != 0 {
 		return fmt.Errorf("recognition audio must contain whole %d-channel 16-bit samples", channels)
 	}
 	return nil

@@ -9,7 +9,19 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 	"github.com/JasperEssien2/voxkit/tts"
+)
+
+const (
+	modelsPath           = "/v1/models"
+	includeOutdatedQuery = "include_outdated=true"
+	maxErrorBodyBytes    = 4 << 10
+
+	tagFeminine  = "feminine"
+	tagMasculine = "masculine"
+	genderFemale = "female"
+	genderMale   = "male"
 )
 
 var (
@@ -69,7 +81,7 @@ func (l *VoiceLister) ListVoices(ctx context.Context, filter tts.VoiceFilter) ([
 	if err != nil {
 		return nil, fmt.Errorf("create deepgram list voices request: %w", err)
 	}
-	request.Header.Set("Authorization", "Token "+l.config.APIKey)
+	request.Header.Set(httpx.HeaderAuthorization, httpx.AuthTokenPrefix+l.config.APIKey)
 
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
@@ -81,7 +93,7 @@ func (l *VoiceLister) ListVoices(ctx context.Context, filter tts.VoiceFilter) ([
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 4<<10))
+		body, _ := io.ReadAll(io.LimitReader(response.Body, maxErrorBodyBytes))
 		err := fmt.Errorf("list deepgram voices: http %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 		if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError {
 			return nil, tts.MarkRetryable(err)
@@ -112,22 +124,22 @@ func (l *VoiceLister) ListVoices(ctx context.Context, filter tts.VoiceFilter) ([
 // hosts and websocket schemes.
 func modelsEndpoint(baseURL string, includeOutdated bool) (string, error) {
 	baseURL = strings.TrimSpace(baseURL)
-	if !strings.Contains(baseURL, "://") {
-		baseURL = "https://" + baseURL
+	if !strings.Contains(baseURL, httpx.SchemeSeparator) {
+		baseURL = httpx.PrefixHTTPS + baseURL
 	}
 	endpoint, err := url.Parse(baseURL)
 	if err != nil {
 		return "", fmt.Errorf("parse deepgram base url: %w", err)
 	}
 	switch endpoint.Scheme {
-	case "ws":
-		endpoint.Scheme = "http"
-	case "wss":
-		endpoint.Scheme = "https"
+	case httpx.SchemeWS:
+		endpoint.Scheme = httpx.SchemeHTTP
+	case httpx.SchemeWSS:
+		endpoint.Scheme = httpx.SchemeHTTPS
 	}
-	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/v1/models"
+	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + modelsPath
 	if includeOutdated {
-		endpoint.RawQuery = "include_outdated=true"
+		endpoint.RawQuery = includeOutdatedQuery
 	}
 	return endpoint.String(), nil
 }
@@ -137,10 +149,10 @@ func modelsEndpoint(baseURL string, includeOutdated bool) (string, error) {
 func genderFromTags(tags []string) string {
 	for _, tag := range tags {
 		switch strings.ToLower(tag) {
-		case "feminine":
-			return "female"
-		case "masculine":
-			return "male"
+		case tagFeminine:
+			return genderFemale
+		case tagMasculine:
+			return genderMale
 		}
 	}
 	return ""

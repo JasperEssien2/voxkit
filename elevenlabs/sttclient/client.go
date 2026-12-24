@@ -10,7 +10,12 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/JasperEssien2/voxkit/audio"
 	websocketconnection "github.com/JasperEssien2/voxkit/internal/wsconn"
+)
+
+const (
+	connectionName = "elevenlabs speech-to-text websocket"
 )
 
 type AudioChunk struct {
@@ -61,7 +66,7 @@ func (c *Client) Connect(ctx context.Context) (*Connection, error) {
 		headers.Set(apiKeyHeader, c.config.APIKey)
 	}
 	connection, response, err := websocketconnection.Connect(ctx, websocketconnection.Config[Event]{
-		Endpoint: endpoint, Headers: headers, Name: "elevenlabs speech-to-text websocket",
+		Endpoint: endpoint, Headers: headers, Name: connectionName,
 		CloseReason: closeReason, EventBufferSize: eventBufferSize, ErrorBufferSize: errorBufferSize,
 		Dialer: c.dialer, Decode: decodeSpeechToTextEvent,
 	})
@@ -99,7 +104,7 @@ func (c *Connection) Send(ctx context.Context, chunk AudioChunk) error {
 	if sampleRate <= 0 {
 		return fmt.Errorf("speech-to-text websocket sample rate must be positive")
 	}
-	if len(chunk.Audio) != 0 && c.audioFormat != AudioFormatULaw8000 && len(chunk.Audio)%2 != 0 {
+	if len(chunk.Audio) != 0 && c.audioFormat != AudioFormatULaw8000 && len(chunk.Audio)%audio.PCM16BytesPerSample != 0 {
 		return fmt.Errorf("speech-to-text websocket PCM audio contains an incomplete 16-bit sample")
 	}
 	message := inputAudioChunk{

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 )
 
 const (
@@ -58,7 +60,7 @@ func parseBaseURL(rawURL string) (*url.URL, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse elevenlabs tts base url: %w", err)
 	}
-	if base.Scheme != "http" && base.Scheme != "https" {
+	if base.Scheme != httpx.SchemeHTTP && base.Scheme != httpx.SchemeHTTPS {
 		return nil, fmt.Errorf("elevenlabs tts base url must use http or https")
 	}
 	if base.Host == "" {

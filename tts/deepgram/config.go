@@ -3,6 +3,14 @@ package deepgram
 import (
 	"fmt"
 	"time"
+
+	"github.com/JasperEssien2/voxkit/internal/rates"
+)
+
+const (
+	defaultModel     = "aura-2-thalia-en"
+	defaultEncoding  = "linear16"
+	defaultContainer = "none"
 )
 
 const defaultBaseURL = "https://api.deepgram.com"
@@ -25,16 +33,16 @@ func (c Config) withDefaults() Config {
 		c.BaseURL = defaultBaseURL
 	}
 	if c.Model == "" {
-		c.Model = "aura-2-thalia-en"
+		c.Model = defaultModel
 	}
 	if c.Encoding == "" {
-		c.Encoding = "linear16"
+		c.Encoding = defaultEncoding
 	}
 	if c.Container == "" {
-		c.Container = "none"
+		c.Container = defaultContainer
 	}
 	if c.SampleRate == 0 {
-		c.SampleRate = 16000
+		c.SampleRate = rates.Hz16000
 	}
 	if c.SynthesisTimeout == 0 {
 		c.SynthesisTimeout = defaultSynthesisTimeout

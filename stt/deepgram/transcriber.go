@@ -11,8 +11,14 @@ import (
 	clientInterfaces "github.com/deepgram/deepgram-go-sdk/v3/pkg/client/interfaces"
 	listen "github.com/deepgram/deepgram-go-sdk/v3/pkg/client/listen"
 
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 	"github.com/JasperEssien2/voxkit/logging"
 	"github.com/JasperEssien2/voxkit/stt"
+)
+
+const (
+	endpointingDisabled = "false"
+	unknownErrorMessage = "unknown error"
 )
 
 type liveTranscriptionClient interface {
@@ -100,7 +106,7 @@ func (s *Transcriber) connectStream(ctx context.Context, handler *liveMessageHan
 		SmartFormat:    s.config.SmartFormat,
 		Punctuate:      s.config.Punctuate,
 		InterimResults: true,
-		Endpointing:    "false",
+		Endpointing:    endpointingDisabled,
 	}
 
 	client, err := s.newClient(ctx, clientOptions, transcriptionOptions, handler)
@@ -364,7 +370,7 @@ func deepgramStreamError(response *msgInterfaces.ErrorResponse) error {
 		message = strings.TrimSpace(response.Description)
 	}
 	if message == "" {
-		message = "unknown error"
+		message = unknownErrorMessage
 	}
 	if code := strings.TrimSpace(response.ErrCode); code != "" {
 		return fmt.Errorf("deepgram streaming stt: %s: %s", code, message)
@@ -377,18 +383,18 @@ func deepgramStreamError(response *msgInterfaces.ErrorResponse) error {
 // or on-prem Deepgram) keep an explicit ws:// scheme.
 func deepgramWebsocketHost(baseURL string) string {
 	baseURL = strings.TrimSpace(baseURL)
-	insecure := strings.HasPrefix(baseURL, "http://") || strings.HasPrefix(baseURL, "ws://")
+	insecure := strings.HasPrefix(baseURL, httpx.PrefixHTTP) || strings.HasPrefix(baseURL, httpx.PrefixWS)
 	host := baseURL
 	if parsed, err := url.Parse(baseURL); err == nil && parsed.Host != "" {
 		host = parsed.Host
 	} else {
-		for _, prefix := range []string{"https://", "http://", "wss://", "ws://"} {
+		for _, prefix := range []string{httpx.PrefixHTTPS, httpx.PrefixHTTP, httpx.PrefixWSS, httpx.PrefixWS} {
 			host = strings.TrimPrefix(host, prefix)
 		}
 		host = strings.TrimSuffix(host, "/")
 	}
 	if insecure {
-		return "ws://" + host
+		return httpx.PrefixWS + host
 	}
 	return host
 }
