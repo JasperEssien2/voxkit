@@ -121,7 +121,7 @@ func validateTextToDialogueOptions(value TextToDialogueWebSocketOptions) error {
 	if len(value.VoiceIDs) == 0 || len(value.VoiceIDs) > maximumDialogueVoices {
 		return fmt.Errorf("elevenlabs text-to-dialogue websocket requires between 1 and %d voices", maximumDialogueVoices)
 	}
-	if strings.EqualFold(strings.TrimSpace(value.ModelID), "eleven_v3_conversational") && len(value.VoiceIDs) != 1 {
+	if strings.EqualFold(strings.TrimSpace(value.ModelID), conversationalModelID) && len(value.VoiceIDs) != 1 {
 		return fmt.Errorf("eleven_v3_conversational requires exactly one voice")
 	}
 	for _, voiceID := range value.VoiceIDs {
@@ -129,7 +129,7 @@ func validateTextToDialogueOptions(value TextToDialogueWebSocketOptions) error {
 			return err
 		}
 	}
-	if !validOutputFormat(value.OutputFormat) || strings.HasPrefix(string(value.OutputFormat), "wav_") {
+	if !validOutputFormat(value.OutputFormat) || strings.HasPrefix(string(value.OutputFormat), wavFormatPrefix) {
 		return fmt.Errorf("unsupported elevenlabs websocket output format %q", value.OutputFormat)
 	}
 	if err := validateVoiceSettings(value.VoiceSettings); err != nil {
@@ -146,14 +146,14 @@ func validateTextToDialogueOptions(value TextToDialogueWebSocketOptions) error {
 
 func (c *Client) textToDialogueEndpoint(options TextToDialogueWebSocketOptions) *url.URL {
 	query := cloneValues(options.Query)
-	query.Set("model_id", options.ModelID)
-	query.Set("output_format", string(options.OutputFormat))
-	setStringQuery(query, "language_code", options.LanguageCode)
-	setBoolQuery(query, "sync_alignment", options.SyncAlignment)
-	setStringQuery(query, "apply_text_normalization", string(options.ApplyTextNormalization))
-	setBoolQuery(query, "enable_logging", options.EnableLogging)
+	query.Set(queryModelID, options.ModelID)
+	query.Set(outputFormatQueryParameter, string(options.OutputFormat))
+	setStringQuery(query, queryLanguageCode, options.LanguageCode)
+	setBoolQuery(query, querySyncAlignment, options.SyncAlignment)
+	setStringQuery(query, queryApplyTextNormalization, string(options.ApplyTextNormalization))
+	setBoolQuery(query, queryEnableLogging, options.EnableLogging)
 	if options.Seed != nil {
-		query.Set("seed", strconv.FormatUint(uint64(*options.Seed), 10))
+		query.Set(querySeed, strconv.FormatUint(uint64(*options.Seed), 10))
 	}
 	return c.endpoint(textToDialogueWebSocketPath, query)
 }

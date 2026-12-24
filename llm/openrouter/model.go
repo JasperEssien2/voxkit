@@ -2,7 +2,6 @@ package openrouter
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,8 +14,16 @@ import (
 	"github.com/OpenRouterTeam/go-sdk/optionalnullable"
 	"github.com/invopop/jsonschema"
 
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 	"github.com/JasperEssien2/voxkit/llm"
 	"github.com/JasperEssien2/voxkit/logging"
+)
+
+const (
+	jsonNull           = "null"
+	responseSchemaName = "structured_response"
+	// resourcePreamble introduces PromptRequest.Resource to the model.
+	resourcePreamble = "Use this structured context as source material. Do not quote private details unnecessarily.\n\n"
 )
 
 // Model implements llm.Model using OpenRouter chat completions.
@@ -73,7 +80,7 @@ func (p *Model) PromptStructured(ctx context.Context, request llm.PromptRequest,
 	if err := json.Unmarshal([]byte(response), &raw); err != nil {
 		return nil, fmt.Errorf("openrouter structured response was not valid JSON: %w", err)
 	}
-	if len(raw) == 0 || string(raw) == "null" {
+	if len(raw) == 0 || string(raw) == jsonNull {
 		return nil, fmt.Errorf("openrouter structured response was empty")
 	}
 	return raw, nil
@@ -255,7 +262,7 @@ func openRouterMessages(request llm.PromptRequest) []components.ChatMessages {
 		messages = append(messages, systemMessage(request.Instructions))
 	}
 	if strings.TrimSpace(request.Resource) != "" {
-		messages = append(messages, systemMessage("Use this structured context as source material. Do not quote private details unnecessarily.\n\n"+request.Resource))
+		messages = append(messages, systemMessage(resourcePreamble+request.Resource))
 	}
 	for _, message := range request.History {
 		if strings.TrimSpace(message.Content) == "" {
@@ -282,8 +289,8 @@ func promptMessage(prompt string, attachments []llm.Attachment) components.ChatM
 		Text: prompt, Type: components.ChatContentTextTypeText,
 	})}
 	for _, attachment := range attachments {
-		url := "data:" + attachment.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(attachment.Data)
-		if strings.HasPrefix(attachment.MIMEType, "image/") {
+		url := httpx.DataURL(attachment.MIMEType, attachment.Data)
+		if strings.HasPrefix(attachment.MIMEType, httpx.ImageMIMEPrefix) {
 			items = append(items, components.CreateChatContentItemsImageURL(components.ChatContentImage{
 				ImageURL: components.ChatContentImageImageURL{URL: url},
 				Type:     components.ChatContentImageTypeImageURL,
@@ -310,7 +317,7 @@ func structuredResponseFormat(schema *jsonschema.Schema) (components.ResponseFor
 	return components.CreateResponseFormatJSONSchema(
 		components.ChatFormatJSONSchemaConfig{
 			JSONSchema: components.ChatJSONSchemaConfig{
-				Name:   "structured_response",
+				Name:   responseSchemaName,
 				Strict: optionalnullable.From(&strict),
 				Schema: schemaObject,
 			},

@@ -6,12 +6,13 @@ import (
 	"time"
 
 	elevenlabssttws "github.com/JasperEssien2/voxkit/elevenlabs/sttclient"
+	"github.com/JasperEssien2/voxkit/internal/rates"
 )
 
 const (
 	defaultCommitTimeout = 15 * time.Second
 	defaultModel         = "scribe_v2_realtime"
-	defaultSampleRate    = 16000
+	defaultSampleRate    = rates.Hz16000
 	defaultChannelCount  = 1
 
 	defaultRecognizeModel   = elevenlabssttws.DefaultTranscribeModelID

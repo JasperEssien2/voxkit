@@ -9,6 +9,14 @@ import (
 	"github.com/JasperEssien2/voxkit/logging"
 )
 
+const (
+	defaultSpeechPad      = 150 * time.Millisecond
+	defaultMinSpeech      = 250 * time.Millisecond
+	defaultMaxSegment     = 30 * time.Second
+	defaultPause          = 500 * time.Millisecond
+	defaultEndTurnSilence = time.Second
+)
+
 // TurnConfig tunes how per-frame speech decisions become speech turns.
 // Durations are compared against frame durations, so frames should set
 // audio.Frame.Duration.
@@ -45,11 +53,11 @@ type TurnConfig struct {
 // agents on 16 kHz audio with ~30ms frames.
 func DefaultTurnConfig() TurnConfig {
 	return TurnConfig{
-		SpeechPadDuration:      150 * time.Millisecond,
-		MinSpeechDuration:      250 * time.Millisecond,
-		MaxSegmentDuration:     30 * time.Second,
-		PauseDuration:          500 * time.Millisecond,
-		EndTurnSilenceDuration: time.Second,
+		SpeechPadDuration:      defaultSpeechPad,
+		MinSpeechDuration:      defaultMinSpeech,
+		MaxSegmentDuration:     defaultMaxSegment,
+		PauseDuration:          defaultPause,
+		EndTurnSilenceDuration: defaultEndTurnSilence,
 	}
 }
 

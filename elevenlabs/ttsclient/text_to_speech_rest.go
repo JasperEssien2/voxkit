@@ -9,16 +9,15 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 )
 
 const (
 	textToSpeechRESTPath       = "/v1/text-to-speech/"
 	textToDialogueRESTPath     = "/v1/text-to-dialogue"
 	outputFormatQueryParameter = "output_format"
-	contentTypeHeader          = "Content-Type"
-	acceptHeader               = "Accept"
 	requestIDHeader            = "request-id"
-	jsonMediaType              = "application/json"
 	audioMediaType             = "audio/*"
 	maximumHTTPErrorBody       = 64 << 10
 )
@@ -224,8 +223,8 @@ func (c *Client) convertREST(ctx context.Context, endpoint *url.URL, apiKey stri
 			request.Header.Add(key, value)
 		}
 	}
-	request.Header.Set(contentTypeHeader, jsonMediaType)
-	request.Header.Set(acceptHeader, audioMediaType)
+	request.Header.Set(httpx.HeaderContentType, httpx.MediaTypeJSON)
+	request.Header.Set(httpx.HeaderAccept, audioMediaType)
 	request.Header.Set(apiKeyHeader, apiKey)
 	response, err := c.httpClient.Do(request)
 	if err != nil {

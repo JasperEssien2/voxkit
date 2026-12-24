@@ -2,6 +2,10 @@ package deepgram
 
 import msginterfaces "github.com/deepgram/deepgram-go-sdk/v3/pkg/api/listen/v1/websocket/interfaces"
 
+const (
+	messageBufferSize = 16
+)
+
 type liveMessageHandler struct {
 	messageCh chan *msginterfaces.MessageResponse
 	closeCh   chan *msginterfaces.CloseResponse
@@ -10,7 +14,7 @@ type liveMessageHandler struct {
 
 func newLiveMessageHandler() *liveMessageHandler {
 	return &liveMessageHandler{
-		messageCh: make(chan *msginterfaces.MessageResponse, 16),
+		messageCh: make(chan *msginterfaces.MessageResponse, messageBufferSize),
 		closeCh:   make(chan *msginterfaces.CloseResponse, 1),
 		errorCh:   make(chan *msginterfaces.ErrorResponse, 1),
 	}

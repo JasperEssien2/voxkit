@@ -88,7 +88,7 @@ func (h *STTHandler) run(s *session) closeRequest {
 	feeder, mode, err := h.newFeeder(s, sink)
 	if err != nil {
 		s.sendError(err, true)
-		return closeRequest{code: websocket.CloseInternalServerErr, reason: "session setup failed"}
+		return closeRequest{code: websocket.CloseInternalServerErr, reason: reasonSetupFailed}
 	}
 	defer feeder.close()
 
@@ -122,14 +122,14 @@ func (h *STTHandler) run(s *session) closeRequest {
 	}
 
 	s.sendJSON(ReadyMessage{
-		Type: ServerReady, SessionID: s.id, Capability: "stt", Mode: mode,
+		Type: ServerReady, SessionID: s.id, Capability: capabilitySTT, Mode: mode,
 		SampleRate: h.config.Audio.SampleRate, Channels: h.config.Audio.Channels,
 	})
 
 	for {
 		select {
 		case <-s.ctx.Done():
-			return abort("session cancelled")
+			return abort(reasonCancelled)
 		case <-transcriberDone:
 			return h.transcriberEnded(s, transcriberErr)
 		case in := <-s.incoming:
@@ -163,10 +163,10 @@ func (h *STTHandler) run(s *session) closeRequest {
 
 func (h *STTHandler) newFeeder(s *session, sink speechSink) (turnFeeder, string, error) {
 	if h.config.VAD == nil {
-		return &manualFeeder{format: h.config.Audio, sink: sink, maxTurn: max(h.config.MaxTurnDuration, 0)}, "manual", nil
+		return &manualFeeder{format: h.config.Audio, sink: sink, maxTurn: max(h.config.MaxTurnDuration, 0)}, modeManual, nil
 	}
 	feeder, err := newVADFeeder(s, h.config.Audio, *h.config.VAD, sink)
-	return feeder, "vad", err
+	return feeder, modeVAD, err
 }
 
 // feedFailed reports whether err came from the transcriber or session ending
@@ -190,7 +190,7 @@ func (h *STTHandler) stop(s *session, feeder turnFeeder, closeSpeech func(), tra
 	case <-transcriberDone:
 	case <-s.ctx.Done():
 		<-transcriberDone
-		return closeRequest{reason: "session cancelled"}
+		return closeRequest{reason: reasonCancelled}
 	}
 	if err := *transcriberErr; err != nil {
 		return h.transcriberEnded(s, err)
@@ -199,26 +199,26 @@ func (h *STTHandler) stop(s *session, feeder turnFeeder, closeSpeech func(), tra
 		s.sendErrorText(flushErr.Error())
 	}
 	s.sendJSON(DoneMessage{Type: ServerDone})
-	return closeRequest{code: websocket.CloseNormalClosure, reason: "stopped"}
+	return closeRequest{code: websocket.CloseNormalClosure, reason: reasonStopped}
 }
 
 func (h *STTHandler) transcriberEnded(s *session, err error) closeRequest {
 	if err == nil {
 		s.sendJSON(DoneMessage{Type: ServerDone})
-		return closeRequest{code: websocket.CloseNormalClosure, reason: "transcriber finished"}
+		return closeRequest{code: websocket.CloseNormalClosure, reason: reasonTranscriberFinished}
 	}
 	if errors.Is(err, errClientGone) || errors.Is(err, context.Canceled) {
 		s.cancel()
-		return closeRequest{reason: "client disconnected"}
+		return closeRequest{reason: reasonClientDisconnected}
 	}
 	s.logger.Error("[WS] transcriber failed", "session_id", s.id, "error", err)
 	s.sendError(err, true)
-	return closeRequest{code: websocket.CloseInternalServerErr, reason: "transcriber failed"}
+	return closeRequest{code: websocket.CloseInternalServerErr, reason: reasonTranscriberFailed}
 }
 
 func clientCloseReason(err error) string {
 	if isClientClose(err) {
-		return "client closed"
+		return reasonClientClosed
 	}
-	return "client read failed: " + err.Error()
+	return reasonClientReadFailed + err.Error()
 }

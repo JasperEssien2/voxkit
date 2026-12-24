@@ -13,6 +13,11 @@ import (
 	"github.com/JasperEssien2/voxkit/stt"
 )
 
+const (
+	// recognizeTurnID is the turn ID recorded for Recognize calls.
+	recognizeTurnID = "recognize"
+)
+
 // Turn records the audio a Transcriber received for one turn.
 type Turn struct {
 	ID     string
@@ -58,12 +63,12 @@ func (t *Transcriber) Recognize(ctx context.Context, pcm []byte) (stt.Transcript
 		return stt.Transcript{}, err
 	}
 	t.mu.Lock()
-	t.turns = append(t.turns, Turn{ID: "recognize", Audio: append([]byte(nil), pcm...), Chunks: 1})
+	t.turns = append(t.turns, Turn{ID: recognizeTurnID, Audio: append([]byte(nil), pcm...), Chunks: 1})
 	t.mu.Unlock()
 	if t.Transcribe == nil {
 		return stt.Transcript{}, nil
 	}
-	text, err := t.Transcribe("recognize", pcm)
+	text, err := t.Transcribe(recognizeTurnID, pcm)
 	if err != nil {
 		return stt.Transcript{}, err
 	}

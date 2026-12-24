@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,8 +17,14 @@ import (
 	speakws "github.com/deepgram/deepgram-go-sdk/v3/pkg/client/speak/v1/websocket"
 
 	"github.com/JasperEssien2/voxkit/audio"
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 	"github.com/JasperEssien2/voxkit/logging"
 	"github.com/JasperEssien2/voxkit/tts"
+)
+
+const (
+	clearMessageType    = "Clear"
+	unknownErrorMessage = "unknown error"
 )
 
 var _ tts.Provider = (*Synthesizer)(nil)
@@ -304,11 +311,11 @@ func deepgramSynthesisError(response *msginterfaces.ErrorResponse) error {
 		message = strings.TrimSpace(response.Description)
 	}
 	if message == "" {
-		message = "unknown error"
+		message = unknownErrorMessage
 	}
 	if code := strings.TrimSpace(response.ErrCode); code != "" {
 		err := fmt.Errorf("deepgram streaming tts: %s: %s", code, message)
-		if code == "429" || code == "503" {
+		if code == strconv.Itoa(http.StatusTooManyRequests) || code == strconv.Itoa(http.StatusServiceUnavailable) {
 			return tts.MarkRetryable(err)
 		}
 		return err
@@ -321,18 +328,18 @@ func deepgramSynthesisError(response *msginterfaces.ErrorResponse) error {
 // or on-prem Deepgram) keep an explicit ws:// scheme.
 func deepgramWebsocketHost(baseURL string) string {
 	baseURL = strings.TrimSpace(baseURL)
-	insecure := strings.HasPrefix(baseURL, "http://") || strings.HasPrefix(baseURL, "ws://")
+	insecure := strings.HasPrefix(baseURL, httpx.PrefixHTTP) || strings.HasPrefix(baseURL, httpx.PrefixWS)
 	host := baseURL
 	if parsed, err := url.Parse(baseURL); err == nil && parsed.Host != "" {
 		host = parsed.Host
 	} else {
-		for _, prefix := range []string{"https://", "http://", "wss://", "ws://"} {
+		for _, prefix := range []string{httpx.PrefixHTTPS, httpx.PrefixHTTP, httpx.PrefixWSS, httpx.PrefixWS} {
 			host = strings.TrimPrefix(host, prefix)
 		}
 		host = strings.TrimSuffix(host, "/")
 	}
 	if insecure {
-		return "ws://" + host
+		return httpx.PrefixWS + host
 	}
 	return host
 }
@@ -359,5 +366,5 @@ var _ liveSynthesisClient = (*deepgramLiveClient)(nil)
 func (c *deepgramLiveClient) Clear() error {
 	return c.WriteJSON(struct {
 		Type string `json:"type"`
-	}{Type: "Clear"})
+	}{Type: clearMessageType})
 }

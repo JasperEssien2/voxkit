@@ -116,7 +116,7 @@ func validateTextToSpeechOptions(value TextToSpeechWebSocketOptions) error {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(value.ModelID)), elevenV3ModelPrefix) {
 		return fmt.Errorf("elevenlabs model %q requires the text-to-dialogue websocket", value.ModelID)
 	}
-	if !validOutputFormat(value.OutputFormat) || strings.HasPrefix(string(value.OutputFormat), "wav_") {
+	if !validOutputFormat(value.OutputFormat) || strings.HasPrefix(string(value.OutputFormat), wavFormatPrefix) {
 		return fmt.Errorf("unsupported elevenlabs websocket output format %q", value.OutputFormat)
 	}
 	if value.InactivityTimeout < 0 || value.InactivityTimeout > maximumInactivityTimeoutSeconds {
@@ -136,19 +136,19 @@ func validateTextToSpeechOptions(value TextToSpeechWebSocketOptions) error {
 
 func (c *Client) textToSpeechEndpoint(options TextToSpeechWebSocketOptions) *url.URL {
 	query := cloneValues(options.Query)
-	query.Set("model_id", options.ModelID)
-	query.Set("output_format", string(options.OutputFormat))
-	setStringQuery(query, "language_code", options.LanguageCode)
-	setBoolQuery(query, "enable_logging", options.EnableLogging)
-	setBoolQuery(query, "sync_alignment", options.SyncAlignment)
-	setBoolQuery(query, "auto_mode", options.AutoMode)
-	setStringQuery(query, "apply_text_normalization", string(options.ApplyTextNormalization))
-	setBoolQuery(query, "enable_ssml_parsing", options.EnableSSMLParsing)
+	query.Set(queryModelID, options.ModelID)
+	query.Set(outputFormatQueryParameter, string(options.OutputFormat))
+	setStringQuery(query, queryLanguageCode, options.LanguageCode)
+	setBoolQuery(query, queryEnableLogging, options.EnableLogging)
+	setBoolQuery(query, querySyncAlignment, options.SyncAlignment)
+	setBoolQuery(query, queryAutoMode, options.AutoMode)
+	setStringQuery(query, queryApplyTextNormalization, string(options.ApplyTextNormalization))
+	setBoolQuery(query, queryEnableSSMLParsing, options.EnableSSMLParsing)
 	if options.InactivityTimeout != 0 {
-		query.Set("inactivity_timeout", strconv.Itoa(options.InactivityTimeout))
+		query.Set(queryInactivityTimeout, strconv.Itoa(options.InactivityTimeout))
 	}
 	if options.Seed != nil {
-		query.Set("seed", strconv.FormatUint(uint64(*options.Seed), 10))
+		query.Set(querySeed, strconv.FormatUint(uint64(*options.Seed), 10))
 	}
 	path := textToSpeechWebSocketPath + url.PathEscape(strings.TrimSpace(options.VoiceID)) + textToSpeechWebSocketSuffix
 	return c.endpoint(path, query)

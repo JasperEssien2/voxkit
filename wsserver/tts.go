@@ -126,14 +126,14 @@ func (h *TTSHandler) run(s *session) closeRequest {
 	clear := make(chan struct{})
 	nextID := 0
 	s.sendJSON(ReadyMessage{
-		Type: ServerReady, SessionID: s.id, Capability: "tts",
+		Type: ServerReady, SessionID: s.id, Capability: capabilityTTS,
 		SampleRate: h.config.Audio.SampleRate, Channels: h.config.Audio.Channels,
 	})
 
 	for {
 		select {
 		case <-s.ctx.Done():
-			return abort("session cancelled")
+			return abort(reasonCancelled)
 		case <-synthDone:
 			return h.synthesizerEnded(s, synthErr)
 		case in := <-s.incoming:
@@ -176,7 +176,7 @@ func (h *TTSHandler) run(s *session) closeRequest {
 				case <-synthDone:
 					return h.synthesizerEnded(s, synthErr)
 				case <-s.ctx.Done():
-					return abort("session cancelled")
+					return abort(reasonCancelled)
 				}
 			case ClientClear:
 				// Every queued and active request shares this channel; later
@@ -189,13 +189,13 @@ func (h *TTSHandler) run(s *session) closeRequest {
 				case <-synthDone:
 				case <-s.ctx.Done():
 					<-synthDone
-					return closeRequest{reason: "session cancelled"}
+					return closeRequest{reason: reasonCancelled}
 				}
 				if synthErr != nil {
 					return h.synthesizerEnded(s, synthErr)
 				}
 				s.sendJSON(DoneMessage{Type: ServerDone})
-				return closeRequest{code: websocket.CloseNormalClosure, reason: "stopped"}
+				return closeRequest{code: websocket.CloseNormalClosure, reason: reasonStopped}
 			default:
 				s.sendErrorText(fmt.Sprintf("unsupported message type %q", message.Type))
 			}
@@ -206,13 +206,13 @@ func (h *TTSHandler) run(s *session) closeRequest {
 func (h *TTSHandler) synthesizerEnded(s *session, err error) closeRequest {
 	if err == nil {
 		s.sendJSON(DoneMessage{Type: ServerDone})
-		return closeRequest{code: websocket.CloseNormalClosure, reason: "synthesizer finished"}
+		return closeRequest{code: websocket.CloseNormalClosure, reason: reasonSynthesizerFinished}
 	}
 	if errors.Is(err, errClientGone) || errors.Is(err, context.Canceled) {
 		s.cancel()
-		return closeRequest{reason: "client disconnected"}
+		return closeRequest{reason: reasonClientDisconnected}
 	}
 	s.logger.Error("[WS] synthesizer failed", "session_id", s.id, "error", err)
 	s.sendError(err, true)
-	return closeRequest{code: websocket.CloseInternalServerErr, reason: "synthesizer failed"}
+	return closeRequest{code: websocket.CloseInternalServerErr, reason: reasonSynthesizerFailed}
 }

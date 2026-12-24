@@ -7,6 +7,26 @@ import (
 	"github.com/JasperEssien2/voxkit/vad"
 )
 
+const (
+	reasonSetupFailed         = "session setup failed"
+	reasonCancelled           = "session cancelled"
+	reasonStopped             = "stopped"
+	reasonTranscriberFinished = "transcriber finished"
+	reasonTranscriberFailed   = "transcriber failed"
+	reasonSynthesizerFinished = "synthesizer finished"
+	reasonSynthesizerFailed   = "synthesizer failed"
+	reasonClientDisconnected  = "client disconnected"
+	reasonClientClosed        = "client closed"
+	reasonClientReadFailed    = "client read failed: "
+
+	capabilitySTT = "stt"
+	capabilityTTS = "tts"
+	capabilityVAD = "vad"
+
+	modeManual = "manual"
+	modeVAD    = "vad"
+)
+
 // Client message types.
 const (
 	ClientFinalize = "finalize"

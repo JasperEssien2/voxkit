@@ -6,6 +6,7 @@ import (
 	"time"
 
 	elevenlabstts "github.com/JasperEssien2/voxkit/elevenlabs/ttsclient"
+	"github.com/JasperEssien2/voxkit/internal/rates"
 )
 
 const (
@@ -72,20 +73,20 @@ func (c Config) validate() error {
 
 func pcmSampleRate(format string) (int, bool) {
 	switch strings.ToLower(strings.TrimSpace(format)) {
-	case "pcm_8000":
-		return 8000, true
-	case "pcm_16000":
-		return 16000, true
-	case "pcm_22050":
-		return 22050, true
-	case "pcm_24000":
-		return 24000, true
-	case "pcm_32000":
-		return 32000, true
-	case "pcm_44100":
-		return 44100, true
-	case "pcm_48000":
-		return 48000, true
+	case string(elevenlabstts.OutputFormatPCM8000):
+		return rates.Hz8000, true
+	case string(elevenlabstts.OutputFormatPCM16000):
+		return rates.Hz16000, true
+	case string(elevenlabstts.OutputFormatPCM22050):
+		return rates.Hz22050, true
+	case string(elevenlabstts.OutputFormatPCM24000):
+		return rates.Hz24000, true
+	case string(elevenlabstts.OutputFormatPCM32000):
+		return rates.Hz32000, true
+	case string(elevenlabstts.OutputFormatPCM44100):
+		return rates.Hz44100, true
+	case string(elevenlabstts.OutputFormatPCM48000):
+		return rates.Hz48000, true
 	default:
 		return 0, false
 	}

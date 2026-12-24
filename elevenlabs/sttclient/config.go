@@ -5,12 +5,36 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/JasperEssien2/voxkit/internal/httpx"
+	"github.com/JasperEssien2/voxkit/internal/rates"
+)
+
+const (
+	queryModelID                  = "model_id"
+	queryAudioFormat              = "audio_format"
+	queryCommitStrategy           = "commit_strategy"
+	queryToken                    = "token"
+	queryLanguageCode             = "language_code"
+	querySecondaryLanguages       = "secondary_languages"
+	queryVADThreshold             = "vad_threshold"
+	queryVADSilenceThresholdSecs  = "vad_silence_threshold_secs"
+	queryMinSpeechDurationMS      = "min_speech_duration_ms"
+	queryMinSilenceDurationMS     = "min_silence_duration_ms"
+	queryIncludeTimestamps        = "include_timestamps"
+	queryIncludeLanguageDetection = "include_language_detection"
+	queryKeyterms                 = "keyterms"
+	queryNoVerbatim               = "no_verbatim"
+	queryFilterBackgroundAudio    = "filter_background_audio"
+
+	queryTrue   = "true"
+	maxKeyterms = 50
 )
 
 const (
 	defaultBaseURL            = "wss://api.elevenlabs.io"
 	defaultModelID            = "scribe_v2_realtime"
-	defaultSampleRate         = 16000
+	defaultSampleRate         = rates.Hz16000
 	speechToTextWebSocketPath = "/v1/speech-to-text/realtime"
 )
 
@@ -95,7 +119,7 @@ func (c Config) validate() error {
 	if c.CommitStrategy != CommitStrategyManual && c.CommitStrategy != CommitStrategyVAD {
 		return fmt.Errorf("unsupported speech-to-text websocket commit strategy %q", c.CommitStrategy)
 	}
-	if len(c.Keyterms) > 50 {
+	if len(c.Keyterms) > maxKeyterms {
 		return fmt.Errorf("speech-to-text websocket accepts at most 50 keyterms")
 	}
 	if c.FilterBackgroundAudio && c.IncludeTimestamps {
@@ -109,7 +133,7 @@ func (c Config) websocketURL() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("parse speech-to-text websocket base url: %w", err)
 	}
-	if base.Scheme != "ws" && base.Scheme != "wss" {
+	if base.Scheme != httpx.SchemeWS && base.Scheme != httpx.SchemeWSS {
 		return "", fmt.Errorf("speech-to-text websocket base url must use ws or wss")
 	}
 	if base.Host == "" {
@@ -117,31 +141,31 @@ func (c Config) websocketURL() (string, error) {
 	}
 	base.Path = strings.TrimRight(base.Path, "/") + speechToTextWebSocketPath
 	query := base.Query()
-	query.Set("model_id", c.ModelID)
-	query.Set("audio_format", string(c.AudioFormat))
-	query.Set("commit_strategy", string(c.CommitStrategy))
+	query.Set(queryModelID, c.ModelID)
+	query.Set(queryAudioFormat, string(c.AudioFormat))
+	query.Set(queryCommitStrategy, string(c.CommitStrategy))
 	if c.Token != "" {
-		query.Set("token", c.Token)
+		query.Set(queryToken, c.Token)
 	}
-	setQuery(query, "language_code", c.LanguageCode)
+	setQuery(query, queryLanguageCode, c.LanguageCode)
 	for _, language := range c.SecondaryLanguages {
 		if language != "" {
-			query.Add("secondary_languages", language)
+			query.Add(querySecondaryLanguages, language)
 		}
 	}
-	setFloatQuery(query, "vad_threshold", c.VADThreshold)
-	setFloatQuery(query, "vad_silence_threshold_secs", c.VADSilenceThresholdSecs)
-	setIntQuery(query, "min_speech_duration_ms", c.MinSpeechDurationMS)
-	setIntQuery(query, "min_silence_duration_ms", c.MinSilenceDurationMS)
-	setBoolQuery(query, "include_timestamps", c.IncludeTimestamps)
-	setBoolQuery(query, "include_language_detection", c.IncludeLanguageDetection)
+	setFloatQuery(query, queryVADThreshold, c.VADThreshold)
+	setFloatQuery(query, queryVADSilenceThresholdSecs, c.VADSilenceThresholdSecs)
+	setIntQuery(query, queryMinSpeechDurationMS, c.MinSpeechDurationMS)
+	setIntQuery(query, queryMinSilenceDurationMS, c.MinSilenceDurationMS)
+	setBoolQuery(query, queryIncludeTimestamps, c.IncludeTimestamps)
+	setBoolQuery(query, queryIncludeLanguageDetection, c.IncludeLanguageDetection)
 	for _, keyterm := range c.Keyterms {
 		if keyterm != "" {
-			query.Add("keyterms", keyterm)
+			query.Add(queryKeyterms, keyterm)
 		}
 	}
-	setBoolQuery(query, "no_verbatim", c.NoVerbatim)
-	setBoolQuery(query, "filter_background_audio", c.FilterBackgroundAudio)
+	setBoolQuery(query, queryNoVerbatim, c.NoVerbatim)
+	setBoolQuery(query, queryFilterBackgroundAudio, c.FilterBackgroundAudio)
 	base.RawQuery = query.Encode()
 	return base.String(), nil
 }
@@ -151,17 +175,17 @@ func validAudioFormat(format AudioFormat) bool { return sampleRateFor(format) !=
 func sampleRateFor(format AudioFormat) int {
 	switch format {
 	case AudioFormatPCM8000, AudioFormatULaw8000:
-		return 8000
+		return rates.Hz8000
 	case AudioFormatPCM16000:
-		return 16000
+		return rates.Hz16000
 	case AudioFormatPCM22050:
-		return 22050
+		return rates.Hz22050
 	case AudioFormatPCM24000:
-		return 24000
+		return rates.Hz24000
 	case AudioFormatPCM44100:
-		return 44100
+		return rates.Hz44100
 	case AudioFormatPCM48000:
-		return 48000
+		return rates.Hz48000
 	default:
 		return 0
 	}
@@ -187,6 +211,6 @@ func setIntQuery(query url.Values, key string, value int) {
 
 func setBoolQuery(query url.Values, key string, value bool) {
 	if value {
-		query.Set(key, "true")
+		query.Set(key, queryTrue)
 	}
 }

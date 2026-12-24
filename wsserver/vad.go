@@ -44,18 +44,18 @@ func (h *VADHandler) run(s *session) closeRequest {
 	feeder, err := newVADFeeder(s, h.config.Audio, h.config.VAD, nil)
 	if err != nil {
 		s.sendError(err, true)
-		return closeRequest{code: websocket.CloseInternalServerErr, reason: "session setup failed"}
+		return closeRequest{code: websocket.CloseInternalServerErr, reason: reasonSetupFailed}
 	}
 	defer feeder.close()
 
 	s.sendJSON(ReadyMessage{
-		Type: ServerReady, SessionID: s.id, Capability: "vad", Mode: "vad",
+		Type: ServerReady, SessionID: s.id, Capability: capabilityVAD, Mode: modeVAD,
 		SampleRate: h.config.Audio.SampleRate, Channels: h.config.Audio.Channels,
 	})
 	for {
 		select {
 		case <-s.ctx.Done():
-			return closeRequest{reason: "session cancelled"}
+			return closeRequest{reason: reasonCancelled}
 		case in := <-s.incoming:
 			if in.err != nil {
 				s.cancel()
@@ -64,7 +64,7 @@ func (h *VADHandler) run(s *session) closeRequest {
 			if in.messageType == websocket.BinaryMessage {
 				if err := feeder.audio(in.data); err != nil {
 					if s.ctx.Err() != nil {
-						return closeRequest{reason: "session cancelled"}
+						return closeRequest{reason: reasonCancelled}
 					}
 					s.sendErrorText(err.Error())
 				}
@@ -81,7 +81,7 @@ func (h *VADHandler) run(s *session) closeRequest {
 			case ClientStop:
 				_ = feeder.flush()
 				s.sendJSON(DoneMessage{Type: ServerDone})
-				return closeRequest{code: websocket.CloseNormalClosure, reason: "stopped"}
+				return closeRequest{code: websocket.CloseNormalClosure, reason: reasonStopped}
 			default:
 				s.sendErrorText(fmt.Sprintf("unsupported message type %q", message.Type))
 			}

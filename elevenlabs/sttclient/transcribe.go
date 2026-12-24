@@ -11,6 +11,14 @@ import (
 	"net/textproto"
 	"net/url"
 	"strings"
+
+	"github.com/JasperEssien2/voxkit/internal/httpx"
+)
+
+const (
+	requestIDHeader          = "request-id"
+	defaultUploadFilename    = "audio.wav"
+	defaultUploadContentType = "audio/wav"
 )
 
 const (
@@ -85,24 +93,24 @@ func (c *Client) Transcribe(ctx context.Context, request TranscribeRequest) (*Tr
 	if modelID == "" {
 		modelID = DefaultTranscribeModelID
 	}
-	if err := form.WriteField("model_id", modelID); err != nil {
+	if err := form.WriteField(queryModelID, modelID); err != nil {
 		return nil, fmt.Errorf("encode speech-to-text request: %w", err)
 	}
 	if language := strings.TrimSpace(request.LanguageCode); language != "" {
-		if err := form.WriteField("language_code", language); err != nil {
+		if err := form.WriteField(queryLanguageCode, language); err != nil {
 			return nil, fmt.Errorf("encode speech-to-text request: %w", err)
 		}
 	}
 	filename, contentType := request.Filename, request.ContentType
 	if filename == "" {
-		filename = "audio.wav"
+		filename = defaultUploadFilename
 	}
 	if contentType == "" {
-		contentType = "audio/wav"
+		contentType = defaultUploadContentType
 	}
 	header := make(textproto.MIMEHeader)
-	header.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename=%q`, filename))
-	header.Set("Content-Type", contentType)
+	header.Set(httpx.HeaderContentDisposition, fmt.Sprintf(`form-data; name="file"; filename=%q`, filename))
+	header.Set(httpx.HeaderContentType, contentType)
 	part, err := form.CreatePart(header)
 	if err != nil {
 		return nil, fmt.Errorf("encode speech-to-text request: %w", err)
@@ -118,8 +126,8 @@ func (c *Client) Transcribe(ctx context.Context, request TranscribeRequest) (*Tr
 	if err != nil {
 		return nil, fmt.Errorf("create speech-to-text request: %w", err)
 	}
-	httpRequest.Header.Set("Content-Type", form.FormDataContentType())
-	httpRequest.Header.Set("Accept", "application/json")
+	httpRequest.Header.Set(httpx.HeaderContentType, form.FormDataContentType())
+	httpRequest.Header.Set(httpx.HeaderAccept, httpx.MediaTypeJSON)
 	httpRequest.Header.Set(apiKeyHeader, c.config.APIKey)
 
 	response, err := c.httpClient.Do(httpRequest)
@@ -134,7 +142,7 @@ func (c *Client) Transcribe(ctx context.Context, request TranscribeRequest) (*Tr
 		}
 		return nil, &HTTPError{
 			StatusCode: response.StatusCode, Status: response.Status,
-			Message: httpErrorMessage(errorBody), RequestID: response.Header.Get("request-id"),
+			Message: httpErrorMessage(errorBody), RequestID: response.Header.Get(requestIDHeader),
 		}
 	}
 	var result TranscribeResult
@@ -151,10 +159,10 @@ func (c Config) restURL() (string, error) {
 		return "", fmt.Errorf("parse speech-to-text base url: %w", err)
 	}
 	switch base.Scheme {
-	case "wss", "https":
-		base.Scheme = "https"
-	case "ws", "http":
-		base.Scheme = "http"
+	case httpx.SchemeWSS, httpx.SchemeHTTPS:
+		base.Scheme = httpx.SchemeHTTPS
+	case httpx.SchemeWS, httpx.SchemeHTTP:
+		base.Scheme = httpx.SchemeHTTP
 	default:
 		return "", fmt.Errorf("speech-to-text base url must use http, https, ws or wss")
 	}

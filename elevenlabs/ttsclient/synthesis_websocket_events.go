@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/JasperEssien2/voxkit/internal/httpx"
 	websocketconnection "github.com/JasperEssien2/voxkit/internal/wsconn"
 )
 
@@ -44,7 +45,7 @@ func (c *Client) connectWebSocket(ctx context.Context, endpoint *url.URL, apiKey
 	requestHeaders.Set(apiKeyHeader, apiKey)
 
 	connection, response, err := websocketconnection.Connect(ctx, websocketconnection.Config[WebSocketEvent]{
-		Endpoint: endpoint.String(), Headers: requestHeaders, Name: "elevenlabs websocket",
+		Endpoint: endpoint.String(), Headers: requestHeaders, Name: websocketConnectionName,
 		CloseReason:     closeReason,
 		EventBufferSize: websocketEventBufferSize, ErrorBufferSize: websocketErrorBufferSize,
 		Dialer: c.dialer, Decode: decodeSynthesisWebSocketEvent,
@@ -71,10 +72,10 @@ func websocketDialError(response *http.Response, err error) error {
 func (c *Client) endpoint(path string, query url.Values) *url.URL {
 	endpoint := *c.baseURL
 	switch endpoint.Scheme {
-	case "https":
-		endpoint.Scheme = "wss"
-	case "http":
-		endpoint.Scheme = "ws"
+	case httpx.SchemeHTTPS:
+		endpoint.Scheme = httpx.SchemeWSS
+	case httpx.SchemeHTTP:
+		endpoint.Scheme = httpx.SchemeWS
 	}
 	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + path
 	endpoint.RawQuery = query.Encode()
@@ -106,10 +107,10 @@ func decodeWebSocketEvent(payload []byte) (WebSocketEvent, bool, error) {
 		return nil, false, fmt.Errorf("decode elevenlabs websocket message: %w", err)
 	}
 
-	_, hasError := fields["error"]
-	_, hasAudio := fields["audio"]
-	hasFinalAudioForTurn := isTrueJSONField(fields, "is_final_audio_for_turn")
-	hasFinal := isTrueJSONField(fields, "is_final") || isTrueJSONField(fields, "isFinal")
+	_, hasError := fields[fieldError]
+	_, hasAudio := fields[fieldAudio]
+	hasFinalAudioForTurn := isTrueJSONField(fields, fieldFinalAudioForTurn)
+	hasFinal := isTrueJSONField(fields, fieldIsFinal) || isTrueJSONField(fields, fieldIsFinalCamel)
 	variantCount := boolCount(hasError, hasAudio, hasFinalAudioForTurn, hasFinal)
 	if variantCount > 1 {
 		return nil, false, fmt.Errorf("decode elevenlabs websocket message: payload matches %d event variants", variantCount)

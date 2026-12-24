@@ -129,7 +129,7 @@ func validateVoiceID(voiceID string) error {
 	if voiceID == "" {
 		return fmt.Errorf("elevenlabs voice id is required")
 	}
-	if strings.ContainsAny(voiceID, "/\\?#") {
+	if strings.ContainsAny(voiceID, invalidVoiceIDChars) {
 		return fmt.Errorf("elevenlabs voice id contains invalid path characters")
 	}
 	return nil
@@ -146,7 +146,7 @@ func validateVoiceSettings(settings *VoiceSettings) error {
 			return fmt.Errorf("elevenlabs voice %s must be between 0 and 1", name)
 		}
 	}
-	if settings.Speed != nil && (*settings.Speed < 0.7 || *settings.Speed > 1.2) {
+	if settings.Speed != nil && (*settings.Speed < minSpeed || *settings.Speed > maxSpeed) {
 		return fmt.Errorf("elevenlabs voice speed must be between 0.7 and 1.2")
 	}
 	return nil
