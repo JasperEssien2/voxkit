@@ -22,6 +22,9 @@ import (
 const (
 	jsonNull           = "null"
 	responseSchemaName = "structured_response"
+	// searchResults and searchResultsTotal bound what one search and one request may cost.
+	searchResults      = 5
+	searchResultsTotal = 15
 	// resourcePreamble introduces PromptRequest.Resource to the model.
 	resourcePreamble = "Use this structured context as source material. Do not quote private details unnecessarily.\n\n"
 )
@@ -241,6 +244,9 @@ func (p *Model) chatRequest(request llm.PromptRequest, responseFormat *component
 	if p.config.Temperature != nil {
 		requestBody.Temperature = optionalnullable.From(p.config.Temperature)
 	}
+	if request.WebSearch {
+		requestBody.Tools = []components.ChatFunctionTool{webSearchTool(p.config.WebSearchEngine)}
+	}
 	if responseFormat != nil {
 		requestBody.ResponseFormat = responseFormat
 		if p.config.RequireParameters {
@@ -251,6 +257,20 @@ func (p *Model) chatRequest(request llm.PromptRequest, responseFormat *component
 		}
 	}
 	return requestBody
+}
+
+// webSearchTool is OpenRouter's own search tool, which it runs itself before replying.
+func webSearchTool(engine string) components.ChatFunctionTool {
+	maxResults, maxTotal := int64(searchResults), int64(searchResultsTotal)
+	config := components.WebSearchConfig{MaxResults: &maxResults, MaxTotalResults: &maxTotal}
+	if engine != "" {
+		chosen := components.WebSearchEngineEnum(engine)
+		config.Engine = &chosen
+	}
+	return components.CreateChatFunctionToolOpenRouterWebSearchServerTool(components.OpenRouterWebSearchServerTool{
+		Parameters: &config,
+		Type:       components.OpenRouterWebSearchServerToolTypeOpenrouterWebSearch,
+	})
 }
 
 func openRouterMessages(request llm.PromptRequest) []components.ChatMessages {
