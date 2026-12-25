@@ -16,6 +16,9 @@ type Config struct {
 	Temperature         *float64
 	MaxCompletionTokens int
 	RequireParameters   bool
+	// WebSearchEngine searches for requests that ask for web search: "auto" (the default), "native" for the model
+	// provider's own search (Google Search on Gemini models), "exa", "parallel", "perplexity" or "firecrawl".
+	WebSearchEngine string
 }
 
 func (c Config) withDefaults() Config {
