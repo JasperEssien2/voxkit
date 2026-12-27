@@ -302,6 +302,34 @@ result, err := generator.Stream(ctx, llm.PromptRequest{
 `respond.WithPhrasePolicy(minClauseRunes, maxPhraseRunes)` tunes how phrases
 are split. The defaults are 24 and 80 runes.
 
+### Web search
+
+Set `WebSearch` on a `llm.PromptRequest` to let the model search the web while answering. `llm/openrouter` uses
+OpenRouter's web search tool; `Config.WebSearchEngine` picks the engine, where `"native"` on a Gemini model searches
+with Google. Searches are billed on top of the tokens.
+
+```go
+reply, err := model.Prompt(ctx, llm.PromptRequest{Prompt: "What changed in Go this year?", WebSearch: true})
+```
+
+### Generating files
+
+`llm/openrouter.FileModel` implements `llm.FileModel`: the model writes and runs code in an isolated container on
+OpenRouter, and voxkit downloads the files it leaves behind. It uses OpenRouter's shell tool, which is in beta.
+
+```go
+model, err := openrouter.NewFileModel(openrouter.FileConfig{
+	APIKey:         os.Getenv("OPENROUTER_API_KEY"),
+	Model:          "anthropic/claude-sonnet-4.5",
+	AllowedDomains: []string{"pypi.org", "files.pythonhosted.org"}, // to install packages
+})
+files, err := model.GenerateFiles(ctx, llm.PromptRequest{
+	Prompt: "A one page PDF about rivers.",
+}, []string{"rivers.pdf"})
+```
+
+The sandbox is billed by the second on top of the tokens.
+
 ## Decisions
 
 A decision model, such as
