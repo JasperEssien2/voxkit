@@ -7,6 +7,7 @@
 - LLM: a reply cut off at the completion token limit now fails with `llm.ErrTruncated` instead of being returned as if it were complete.
 - LLM: `llm.PromptRequest.WebSearch` lets the model search the web while answering. `llm/openrouter`'s `Config.WebSearchEngine` picks the search engine.
 - LLM: `llm.FileModel` generates files by running code in a provider sandbox, with an OpenRouter implementation in `llm/openrouter` that uses its beta shell tool.
+- TTS: one-shot `Synthesize` can return MP3: set `Encoding: "mp3"` for Deepgram (with an optional `BitRate`), or an `mp3_…` `OutputFormat` for ElevenLabs. Streaming still needs PCM.
 - TTS: `tts.VoiceLister` lists the available voices, with filtering, for Deepgram and ElevenLabs. `ttsclient.Client` gains `ListVoices`, and the `ttstest` fake a `Voices` field.
 
 ## v0.1.0

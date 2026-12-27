@@ -386,3 +386,31 @@ func TestSynthesizeStreamReportsBufferedErrorWhenConnectionCloses(t *testing.T) 
 		}
 	}
 }
+
+func TestSynthesizeReturnsMP3(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("output_format"); got != "mp3_44100_64" {
+			t.Errorf("output format %q", got)
+		}
+		_, _ = w.Write([]byte{1, 2, 3}) // an odd length, which PCM may not have
+	}))
+	defer server.Close()
+
+	provider, err := NewSynthesizer(Config{
+		APIKey: "key", BaseURL: server.URL, Model: "eleven_flash_v2_5", VoiceID: "voice-1", OutputFormat: "mp3_44100_64",
+	}, nil)
+	if err != nil {
+		t.Fatalf("new provider: %v", err)
+	}
+	audio, err := provider.Synthesize(t.Context(), "hello")
+	if err != nil || len(audio) != 3 {
+		t.Fatalf("synthesize: %v, %v", audio, err)
+	}
+	requests := make(chan tts.Request)
+	if err := provider.SynthesizeStream(t.Context(), requests, func(tts.Audio) error { return nil }); err == nil {
+		t.Error("streaming mp3 should be refused")
+	}
+	if _, err := NewSynthesizer(Config{APIKey: "key", VoiceID: "voice-1", OutputFormat: "mp3_1_1"}, nil); err == nil {
+		t.Error("an unknown mp3 format should be refused")
+	}
+}

@@ -364,3 +364,29 @@ func TestLiveMessageHandlerBuffersSDKAndStopCloseNotifications(t *testing.T) {
 		t.Fatalf("expected both close notifications to be buffered, got %d", len(handler.closeCh))
 	}
 }
+
+func TestSynthesizerReturnsMP3OverREST(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		query := request.URL.Query()
+		if query.Get("encoding") != "mp3" || query.Get("bit_rate") != "48000" {
+			t.Errorf("unexpected query: %s", request.URL.RawQuery)
+		}
+		// Deepgram refuses either of these with MP3.
+		if query.Has("container") || query.Has("sample_rate") {
+			t.Errorf("fixed options were sent: %s", request.URL.RawQuery)
+		}
+		response.Header().Set("dg-char-count", "5")
+		_, _ = response.Write([]byte{1, 2, 3})
+	}))
+	defer server.Close()
+
+	provider := NewSynthesizer(Config{APIKey: "key", BaseURL: server.URL, Encoding: "mp3", BitRate: 48000}, nil)
+	audio, err := provider.Synthesize(t.Context(), "hello")
+	if err != nil || len(audio) != 3 {
+		t.Fatalf("synthesize: %v, %v", audio, err)
+	}
+	requests := make(chan tts.Request)
+	if err := provider.SynthesizeStream(t.Context(), requests, func(tts.Audio) error { return nil }); err == nil {
+		t.Error("streaming mp3 should be refused")
+	}
+}
