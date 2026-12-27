@@ -15,16 +15,20 @@ const (
 	defaultModel            = "eleven_v3_conversational"
 	defaultOutputFormat     = "pcm_16000"
 	defaultSampleRate       = 16000
+	mp3FormatPrefix         = "mp3_"
 )
 
 type Config struct {
-	APIKey           string
-	BaseURL          string
-	Model            string
-	VoiceID          string
-	LanguageCode     string
-	VoiceSettings    *elevenlabstts.VoiceSettings
-	OutputFormat     string
+	APIKey        string
+	BaseURL       string
+	Model         string
+	VoiceID       string
+	LanguageCode  string
+	VoiceSettings *elevenlabstts.VoiceSettings
+	// OutputFormat is raw PCM, pcm_16000 when empty, or an MP3 format such as mp3_44100_64 to have Synthesize return an
+	// MP3 file. SynthesizeStream needs PCM.
+	OutputFormat string
+	// SampleRate is that of a PCM format. It is not used with MP3.
 	SampleRate       int
 	SynthesisTimeout time.Duration
 }
@@ -59,10 +63,10 @@ func (c Config) validate() error {
 		return fmt.Errorf("elevenlabs tts voice id is required")
 	}
 	expectedRate, ok := pcmSampleRate(c.OutputFormat)
-	if !ok {
-		return fmt.Errorf("elevenlabs tts output format %q is not supported; raw PCM is required", c.OutputFormat)
+	if !ok && !c.isMP3() {
+		return fmt.Errorf("elevenlabs tts output format %q is not supported; raw PCM or MP3 is required", c.OutputFormat)
 	}
-	if c.SampleRate != expectedRate {
+	if ok && c.SampleRate != expectedRate {
 		return fmt.Errorf("elevenlabs tts sample rate %d does not match output format %q (%d Hz)", c.SampleRate, c.OutputFormat, expectedRate)
 	}
 	if c.SynthesisTimeout <= 0 {
@@ -70,6 +74,9 @@ func (c Config) validate() error {
 	}
 	return nil
 }
+
+// isMP3 leaves checking the rest of the format to the client.
+func (c Config) isMP3() bool { return strings.HasPrefix(c.OutputFormat, mp3FormatPrefix) }
 
 func pcmSampleRate(format string) (int, bool) {
 	switch strings.ToLower(strings.TrimSpace(format)) {

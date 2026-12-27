@@ -5,6 +5,7 @@
 - Decisions: `decision.Model` asks decision models such as Jev typed questions (`Noul`, `Choice`, `Score`, `Box`), with an OpenRouter provider in `decision/openrouter` and a `decisiontest` fake.
 - LLM: `llm.PromptRequest.Attachments` sends images and documents with a prompt.
 - LLM: a reply cut off at the completion token limit now fails with `llm.ErrTruncated` instead of being returned as if it were complete.
+- TTS: one-shot `Synthesize` can return MP3: set `Encoding: "mp3"` for Deepgram (with an optional `BitRate`), or an `mp3_…` `OutputFormat` for ElevenLabs. Streaming still needs PCM.
 - TTS: `tts.VoiceLister` lists the available voices, with filtering, for Deepgram and ElevenLabs. `ttsclient.Client` gains `ListVoices`, and the `ttstest` fake a `Voices` field.
 
 ## v0.1.0

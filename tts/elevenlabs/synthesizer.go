@@ -128,7 +128,7 @@ func (s *Synthesizer) Synthesize(ctx context.Context, text string) ([]byte, erro
 			fmt.Errorf("elevenlabs HTTP synthesis returned empty audio"),
 		))
 	}
-	if len(audio)%pcm16BytesPerSample != 0 {
+	if !s.config.isMP3() && len(audio)%pcm16BytesPerSample != 0 {
 		return nil, fmt.Errorf("elevenlabs HTTP synthesis returned an incomplete PCM sample")
 	}
 	s.appLogger.Info("[TTS] ElevenLabs HTTP request completed", "flow", s.httpFlowName(), "duration", time.Since(startedAt))
@@ -175,6 +175,9 @@ func (s *Synthesizer) httpFlowName() string {
 func (s *Synthesizer) SynthesizeStream(ctx context.Context, requestsCh <-chan tts.Request, emitSynthesizedAudio func(tts.Audio) error) error {
 	if err := tts.ValidateStreamArgs(ctx, requestsCh, emitSynthesizedAudio); err != nil {
 		return err
+	}
+	if s.config.isMP3() {
+		return fmt.Errorf("elevenlabs streaming tts does not support mp3")
 	}
 	flow, err := s.connectSynthesisFlow(ctx)
 	if err != nil {

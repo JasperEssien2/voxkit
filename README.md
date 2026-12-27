@@ -93,6 +93,10 @@ All audio is raw **PCM16, little-endian**. Providers default to **16 kHz
 mono**, and each provider `Config` has `SampleRate` and `Channels` fields if
 you need something else.
 
+The exception is one-shot `Synthesize`, which can return an MP3 file instead: set
+`Encoding: "mp3"` for Deepgram, or an `OutputFormat` such as `mp3_44100_64` for
+ElevenLabs.
+
 Use `audio.Framer` to turn arbitrary byte chunks (from a microphone, a file,
 or a socket) into frames:
 

@@ -82,6 +82,7 @@ func (s *Synthesizer) Synthesize(ctx context.Context, text string) ([]byte, erro
 	var raw clientinterfaces.RawResponse
 	_, err := api.ToStream(synthesisCtx, text, &clientinterfaces.SpeakOptions{
 		Model: s.config.Model, Encoding: s.config.Encoding, Container: s.config.Container, SampleRate: s.config.SampleRate,
+		BitRate: s.config.BitRate,
 	}, &raw)
 	if err != nil {
 		if synthesisCtx.Err() != nil && ctx.Err() == nil {
@@ -110,6 +111,10 @@ func (s *Synthesizer) SynthesizeStream(ctx context.Context, requestsCh <-chan tt
 	}
 	if err := s.config.validate(); err != nil {
 		return err
+	}
+
+	if s.config.Encoding == encodingMP3 {
+		return fmt.Errorf("deepgram streaming tts does not support mp3")
 	}
 
 	handler := newLiveMessageHandler()
