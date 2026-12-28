@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -49,6 +50,7 @@ func NewModel(config Config, appLoggers ...logging.Logger) (*Model, error) {
 	}
 	client := openroutersdk.New(
 		openroutersdk.WithSecurity(config.APIKey),
+		openroutersdk.WithClient(&http.Client{Timeout: config.Timeout}),
 	)
 	return &Model{config: config, chat: client.Chat, logger: logging.OrDefault(appLoggers...)}, nil
 }
@@ -243,6 +245,10 @@ func (p *Model) chatRequest(request llm.PromptRequest, responseFormat *component
 	}
 	if p.config.Temperature != nil {
 		requestBody.Temperature = optionalnullable.From(p.config.Temperature)
+	}
+	if p.config.ReasoningEffort != "" {
+		effort := components.ChatRequestEffort(p.config.ReasoningEffort)
+		requestBody.Reasoning = &components.ChatRequestReasoning{Effort: optionalnullable.From(&effort)}
 	}
 	if request.WebSearch {
 		requestBody.Tools = []components.ChatFunctionTool{webSearchTool(p.config.WebSearchEngine)}
