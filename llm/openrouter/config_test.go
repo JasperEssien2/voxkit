@@ -39,3 +39,12 @@ func TestReasoningEffortIsSentOnlyWhenSet(t *testing.T) {
 		t.Error("an unknown effort was accepted")
 	}
 }
+
+func TestNoTemperatureLeavesItOut(t *testing.T) {
+	temperature := 0.7
+	config := Config{APIKey: "key", Model: "a/b", Temperature: &temperature, NoTemperature: true}.withDefaults()
+	request := (&Model{config: config}).chatRequest(llm.PromptRequest{Prompt: "hi"}, nil)
+	if _, sent := request.Temperature.Get(); sent {
+		t.Error("a temperature was sent")
+	}
+}

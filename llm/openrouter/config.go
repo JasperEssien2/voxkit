@@ -15,9 +15,12 @@ const (
 )
 
 type Config struct {
-	APIKey              string
-	Model               string
-	Temperature         *float64
+	APIKey      string
+	Model       string
+	Temperature *float64
+	// NoTemperature sends no temperature at all, not even the default. Newer Claude and GPT models take none, and with
+	// RequireParameters a structured request that has one finds no provider.
+	NoTemperature       bool
 	MaxCompletionTokens int
 	RequireParameters   bool
 	// WebSearchEngine searches for requests that ask for web search: "auto" (the default), "native" for the model
@@ -35,7 +38,9 @@ func (c Config) withDefaults() Config {
 	if c.MaxCompletionTokens == 0 {
 		c.MaxCompletionTokens = defaultMaxCompletionTokens
 	}
-	if c.Temperature == nil {
+	if c.NoTemperature {
+		c.Temperature = nil
+	} else if c.Temperature == nil {
 		temperature := defaultTemperature
 		c.Temperature = &temperature
 	}
